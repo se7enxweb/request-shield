@@ -6,7 +6,7 @@ name: Crawler address lists
 # new files and the change is proposed as a pull request (branch
 # automation/crawler-lists, updated in place while it is open). Where the
 # repository does not allow GitHub Actions to create pull requests, the same
-# commit goes to the default branch instead. The job fails only on a real
+# commit goes to the branch the run started on instead (the default branch for the schedule). The job fails only on a real
 # error: a list that cannot be fetched or is refused (shrank to less than half),
 # a failing test, or a push that is refused. Unchanged lists end green.
 # See CONTRIBUTING.md, Releasing.
@@ -67,7 +67,8 @@ jobs:
         if: steps.diff.outputs.changed == '1'
         env:
           NAMES: ${{ steps.diff.outputs.names }}
-          BASE: ${{ github.event.repository.default_branch }}
+          # the branch the run started on: the default branch for the schedule, the chosen one by hand
+          BASE: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           msg="Updated: Crawler address lists from the operators' published lists ($NAMES)"
