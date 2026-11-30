@@ -18,15 +18,15 @@ return array (
         'google-googlebot' => 
         array (
           'source' => 'https://developers.google.com/static/search/apis/ipranges/googlebot.json',
-          'created' => '2026-11-25T15:46:00.000000',
-          'fetched' => '2026-11-26',
+          'created' => '2026-11-27T15:45:56.000000',
+          'fetched' => '2026-11-30',
           'from' => 'shipped',
         ),
         'google-special-crawlers' => 
         array (
           'source' => 'https://developers.google.com/static/search/apis/ipranges/special-crawlers.json',
-          'created' => '2026-11-24T15:46:00.000000',
-          'fetched' => '2026-11-26',
+          'created' => '2026-11-27T15:45:54.000000',
+          'fetched' => '2026-11-30',
           'from' => 'shipped',
         ),
       ),
