@@ -100,8 +100,11 @@ only gets shorter.
    the diff, re-check `rules/crawlers.rules` against the operators' pages when
    a crawler was added or renamed, raise its `version`, and commit. The tests
    fail when `rules/crawlers.php` does not match the lists
-   (`php bin/update-crawler-lists --check`); a weekly workflow
-   (`crawler-lists.yml`) fails when an operator's list has changed since.
+   (`php bin/update-crawler-lists --check`). A weekly workflow
+   (`crawler-lists.yml`) runs the update itself: when an operator published
+   new ranges and the list tests pass against them, it opens a pull request
+   (or, where Actions may not open one, commits to the default branch). It
+   fails only when a list cannot be fetched, is refused, or a test fails.
 2. `CHANGELOG.md`: *Unreleased* becomes the version with its date; the README's
    status; `Shield::VERSION` the version without `-dev`.
    `php build/release-check.php vX.Y.Z` says whether the three agree.

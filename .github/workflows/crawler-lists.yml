@@ -1,9 +1,15 @@
 name: Crawler address lists
 
-# Weekly: are the crawlers' published address lists (rules/crawlers/*.json)
-# still the operators' current ones? Fails when one changed or cannot be
-# fetched -- then a maintainer runs php bin/update-crawler-lists and commits
-# (see CONTRIBUTING.md, Releasing). It never commits anything itself.
+# Weekly: fetches the crawlers' published address lists (rules/crawlers/*.json)
+# with php bin/update-crawler-lists and regenerates rules/crawlers.php. When an
+# operator published new ranges, the tests that cover the lists run against the
+# new files and the change is proposed as a pull request (branch
+# automation/crawler-lists, updated in place while it is open). Where the
+# repository does not allow GitHub Actions to create pull requests, the same
+# commit goes to the default branch instead. The job fails only on a real
+# error: a list that cannot be fetched or is refused (shrank to less than half),
+# a failing test, or a push that is refused. Unchanged lists end green.
+# See CONTRIBUTING.md, Releasing.
 
 on:
   schedule:
@@ -11,11 +17,19 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: crawler-lists
+  cancel-in-progress: false
 
 jobs:
   lists:
     runs-on: ubuntu-latest
+    env:
+      BRANCH: automation/crawler-lists
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
 
@@ -26,12 +40,60 @@ jobs:
           tools: none
 
       - name: Fetch the published lists
+        # exit 1: a list failed or was refused -- a real error, the job fails here
         run: php bin/update-crawler-lists
 
       - name: Changed since the last commit?
+        id: diff
         run: |
-          if ! git diff --quiet -- rules/; then
+          if git diff --quiet -- rules/; then
+            echo "The crawlers' address lists are current."
+            echo "changed=0" >> "$GITHUB_OUTPUT"
+          else
             git diff --stat -- rules/
-            echo "::error::The crawlers' address lists changed: run php bin/update-crawler-lists and commit."
-            exit 1
+            names=$(git diff --name-only -- rules/crawlers/ | sed -n 's#^rules/crawlers/\(.*\)\.json$#\1#p' | paste -sd, - | sed 's/,/, /g')
+            echo "changed=1" >> "$GITHUB_OUTPUT"
+            echo "names=${names:-rules/crawlers.php}" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: The tests that cover the lists, against the new files
+        if: steps.diff.outputs.changed == '1'
+        run: |
+          php bin/update-crawler-lists --check
+          php tests/run.php CrawlersTest
+          php tests/run.php IpListsTest
+
+      - name: Propose the change (pull request, else the default branch)
+        if: steps.diff.outputs.changed == '1'
+        env:
+          NAMES: ${{ steps.diff.outputs.names }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          msg="Updated: Crawler address lists from the operators' published lists ($NAMES)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$BRANCH"
+          git add rules/
+          git commit -q -m "$msg" -m "Fetched by the weekly workflow with php bin/update-crawler-lists; rules/crawlers.php regenerated. The tests that cover the lists passed against the new files."
+          git push -q --force origin "$BRANCH"
+          open=$(gh pr list --head "$BRANCH" --base "$BASE" --state open --json url --jq '.[0].url // ""')
+          if [ -n "$open" ]; then
+            echo "Updated the open pull request: $open"
+            exit 0
+          fi
+          if url=$(gh pr create --head "$BRANCH" --base "$BASE" --title "$msg" \
+                --body "The operators published new address ranges. Fetched with \`php bin/update-crawler-lists\`; \`rules/crawlers.php\` regenerated; the list tests passed against the new files." 2>pr-error.txt); then
+            echo "Opened $url"
+            exit 0
+          fi
+          cat pr-error.txt
+          if grep -qi 'not permitted to create or approve pull requests' pr-error.txt; then
+            echo "This repository does not allow GitHub Actions to create pull requests: the commit goes to $BASE."
+            git push -q origin "HEAD:$BASE"
+            git push -q origin --delete "$BRANCH"
+            echo "Pushed to $BASE: $msg"
+            exit 0
+          fi
+          echo "::error::The pull request could not be opened (see above)."
+          exit 1
