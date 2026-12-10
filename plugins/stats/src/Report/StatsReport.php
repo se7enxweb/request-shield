@@ -210,10 +210,11 @@ final class StatsReport
                         $parts = explode('|', $rest);
                         if (count($parts) === ($type === 'rt' ? 3 : 2)) {
                             $timed[$parts[0]][$parts[1]] ??= ['count' => 0, 'sum' => 0, 'bands' => array_fill(0, count(Stats::BANDS) + 1, 0)];
+                            $band = isset($parts[2]) ? (int) $parts[2] : -1;      // "rt": three parts, counted above
                             if ($type === 'rs') {
                                 $timed[$parts[0]][$parts[1]]['sum'] += $n;
-                            } elseif (isset($timed[$parts[0]][$parts[1]]['bands'][(int) $parts[2]])) {
-                                $timed[$parts[0]][$parts[1]]['bands'][(int) $parts[2]] += $n;
+                            } elseif (isset($timed[$parts[0]][$parts[1]]['bands'][$band])) {
+                                $timed[$parts[0]][$parts[1]]['bands'][$band] += $n;
                                 $timed[$parts[0]][$parts[1]]['count'] += $n;
                             }
                         }

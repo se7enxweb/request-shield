@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Fixed: The statistics' times tests count exactly the time they set: `StatsPlugin` takes an optional clock, and the tests give it a fixed one, so a slow test machine no longer moves a request into the next band (a 2 ms cache hit was once counted as 5.4 ms).
+
 ## [0.4.0] — 2026-11-10
 
 The firewall grew from a rule file into a small WAF with plugins: known
