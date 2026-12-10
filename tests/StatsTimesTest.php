@@ -29,18 +29,24 @@ function timesReq(string $uri, string $ua = 'Mozilla/5.0 (X11; Linux x86_64) Fir
     return Request::fromServer(['REQUEST_URI' => $uri, 'REQUEST_METHOD' => $method, 'HTTP_HOST' => 'www.example.org', 'REMOTE_ADDR' => '203.0.113.9', 'HTTP_USER_AGENT' => $ua]);
 }
 
+/** The shield's own share of each request timesRequest() makes, in microseconds. */
+const TIMES_SHIELD_US = 100;
+
 /**
  * One request that goes on to the site, decided and ended as protect() and its shutdown function do --
  * the site having taken $seconds (REQUEST_TIME_FLOAT set back), answering $status with $headers.
+ * The plugin's clock is fixed: the shield decides TIMES_SHIELD_US after $now and the site ends at the
+ * same instant, so the time counted is exactly $seconds plus that share -- never what the test machine
+ * itself took between the calls (a slow runner moved a 2 ms hit into the next band).
  *
  * @param list<string> $headers
  */
 function timesRequest(Settings $s, Request $r, float $seconds, int $status, array $headers): void
 {
     $shield = new Shield($s, new MemoryStore());
-    $plugin = new StatsPlugin($s);
-    $seen = new Seen($r, $shield);
     $now = microtime(true);
+    $plugin = new StatsPlugin($s, static fn (): float => $now + TIMES_SHIELD_US / 1e6);
+    $seen = new Seen($r, $shield);
     $was = $_SERVER['REQUEST_TIME_FLOAT'] ?? null;
     $_SERVER['REQUEST_TIME_FLOAT'] = $now - $seconds;
     try {
@@ -140,11 +146,13 @@ return [
                 $day = timesDay($s);
                 same([1, 1, 1, 1, 1], [$day['rt:people|miss|7'] ?? 0, $day['rt:people|hit|1'] ?? 0, $day['rt:people|nostore|6'] ?? 0, $day['rt:people|past|9'] ?? 0, $day['rt:bots|past|4'] ?? 0],
                     "$store: each in its band, by who and what the cache did: " . json_encode(array_filter($day, static fn (string $k): bool => strncmp($k, 'r', 1) === 0, ARRAY_FILTER_USE_KEY)));
-                truthy(($day['rs:people|miss'] ?? 0) >= 300000 && ($day['rs:people|miss'] ?? 0) < 400000, "$store: the sum in microseconds: " . ($day['rs:people|miss'] ?? 0));
+                same([300100, 2100, 120100, 2400100, 40100], [$day['rs:people|miss'] ?? 0, $day['rs:people|hit'] ?? 0, $day['rs:people|nostore'] ?? 0, $day['rs:people|past'] ?? 0, $day['rs:bots|past'] ?? 0],
+                    "$store: the sum in microseconds, the shield's share included");
+                same(5 * TIMES_SHIELD_US, $day['rq:shield'] ?? 0, "$store: the shield's share, added up");
                 same(1, $day['rn:cookie'] ?? 0, "$store: why a miss was not kept");
                 $slow = Stats::of($s)->slowLines(gmdate('Ymd'), gmdate('Ymd'));
                 same(1, count($slow), "$store: one request over 2 s: " . implode(' | ', $slow));
-                truthy(preg_match('~^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ GET /export 200 24\d\dms [\d.]+MB past people$~', $slow[0] ?? '') === 1, "$store: time, method, path without its query, status, ms, memory, cache, who: " . ($slow[0] ?? ''));
+                truthy(preg_match('~^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ GET /export 200 2400ms [\d.]+MB past people$~', $slow[0] ?? '') === 1, "$store: time, method, path without its query, status, ms, memory, cache, who: " . ($slow[0] ?? ''));
                 truthy(strpos(implode("\n", $slow), '203.0.113') === false && strpos(implode("\n", $slow), 'secret') === false, "$store: no address, no query");
                 // The report: what the site took, the cache's share and what it saved.
                 $t = StatsReport::build($s, null, 1)['times'];

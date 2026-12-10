@@ -45,9 +45,19 @@ final class StatsPlugin implements Plugin, RuleCounts
     /** @var array{enabled: bool, parts: list<string>, hours: int, days: int, months: int, flush: int, depth: int, slow: int, path: string, hosts: list<string>, skip: list<string>, crawlerLog: array{dir: ?string, kinds: list<string>, days: int, query: bool}} the statistics' settings (ext.stats) */
     private array $o;
 
-    public function __construct(private Settings $settings)
+    /**
+     * @param ?\Closure(): float $clock what "now" is for part times (microtime(true) when none): the tests give
+     *        a fixed one, so the time a request took is the one they set, not that plus the time the test machine took
+     */
+    public function __construct(private Settings $settings, private ?\Closure $clock = null)
     {
         $this->o = StatsExtension::of($settings);
+    }
+
+    /** Now, in seconds, for part times. */
+    private function clock(): float
+    {
+        return $this->clock === null ? microtime(true) : ($this->clock)();
     }
 
     public function decided(Request $request, Decision $decision, ?string $rule, Seen $seen, float $now, bool $continues, ?Decision $would = null): void
@@ -181,7 +191,7 @@ final class StatsPlugin implements Plugin, RuleCounts
         $this->who = $who;
         $this->waiting = true;
         // times (0046): the shield's own share ends here -- its decision is made.
-        $this->decidedAt = $timing ? microtime(true) : 0.0;
+        $this->decidedAt = $timing ? $this->clock() : 0.0;
     }
 
     /** @var float when the shield had decided a request that goes on to the site (part times); 0: not timed */
@@ -317,7 +327,7 @@ final class StatsPlugin implements Plugin, RuleCounts
         if ($this->decidedAt > 0.0) {
             // How long the site took (0046): from the web server's start of the request to here -- the
             // site's main script is done; its own shutdown work comes after (it registered later).
-            $end = microtime(true);
+            $end = $this->clock();
             $start = is_numeric($_SERVER['REQUEST_TIME_FLOAT'] ?? null) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : $now;
             $us = max(0, (int) round(($end - $start) * 1e6));
             [$cache, $why] = self::cacheKind($status, $headers, $this->settings);
