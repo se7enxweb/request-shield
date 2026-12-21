@@ -18,15 +18,15 @@ return array (
         'google-googlebot' => 
         array (
           'source' => 'https://developers.google.com/static/search/apis/ipranges/googlebot.json',
-          'created' => '2026-12-11T15:55:51.000000',
-          'fetched' => '2026-12-14',
+          'created' => '2026-12-18T15:55:35.000000',
+          'fetched' => '2026-12-21',
           'from' => 'shipped',
         ),
         'google-special-crawlers' => 
         array (
           'source' => 'https://developers.google.com/static/search/apis/ipranges/special-crawlers.json',
-          'created' => '2026-12-11T15:55:51.000000',
-          'fetched' => '2026-12-14',
+          'created' => '2026-12-18T15:55:35.000000',
+          'fetched' => '2026-12-21',
           'from' => 'shipped',
         ),
       ),
@@ -7988,8 +7988,8 @@ s',
         'anthropic' => 
         array (
           'source' => 'https://claude.com/crawling/bots.json',
-          'created' => '2026-12-08T00:00:00Z',
-          'fetched' => '2026-12-14',
+          'created' => '2026-12-19T23:26:35Z',
+          'fetched' => '2026-12-21',
           'from' => 'shipped',
         ),
       ),
@@ -14516,8 +14516,8 @@ s',
         'anthropic' => 
         array (
           'source' => 'https://claude.com/crawling/bots.json',
-          'created' => '2026-12-08T00:00:00Z',
-          'fetched' => '2026-12-14',
+          'created' => '2026-12-19T23:26:35Z',
+          'fetched' => '2026-12-21',
           'from' => 'shipped',
         ),
       ),
@@ -14903,8 +14903,8 @@ s',
         'anthropic' => 
         array (
           'source' => 'https://claude.com/crawling/bots.json',
-          'created' => '2026-12-08T00:00:00Z',
-          'fetched' => '2026-12-14',
+          'created' => '2026-12-19T23:26:35Z',
+          'fetched' => '2026-12-21',
           'from' => 'shipped',
         ),
       ),
