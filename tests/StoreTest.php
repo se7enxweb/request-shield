@@ -53,13 +53,25 @@ return [
         same(2000.0, $store->peek('shared', 60, $now), '8 processes x 250 hits');
         exec('rm -rf ' . escapeshellarg($dir));
     },
-    'RSF03-01 file store: sweep removes only past windows' => function (): void {
+    'RSF03-01 file store: prune removes only past windows' => function (): void {
         $dir = sys_get_temp_dir() . '/rshield-test-' . getmypid() . '-' . mt_rand();
         $store = new FileStore($dir, 0.0);
         $store->hit('old', 60, 100 * 60.0);
         $store->hit('new', 60, 200 * 60.0);
-        same(1, $store->sweep(200 * 60.0 + 1), 'one file removed');
+        same(1, $store->prune(200 * 60.0 + 1), 'one file removed');
         same(1.0, $store->peek('new', 60, 200 * 60.0 + 1), 'current window kept');
+        exec('rm -rf ' . escapeshellarg($dir));
+    },
+    'RSF03-01 file store: a sweep reads one subdirectory and stops at its budget' => function (): void {
+        $dir = sys_get_temp_dir() . '/rshield-test-' . getmypid() . '-' . mt_rand();
+        for ($s = 0; $s < 256; $s++) {
+            mkdir(sprintf('%s/%02x', $dir, $s), 0700, true);
+            for ($i = 0; $i < 3; $i++) {
+                file_put_contents(sprintf('%s/%02x/60-%d-%s.c', $dir, $s, 100 + $i, str_repeat('e', 24)), "\n");
+            }
+        }
+        same(2, (new FileStore($dir, 0.0, 2))->sweep(1766400000.0), 'two of the three files of one subdirectory');
+        same(256 * 3 - 2, count(glob($dir . '/*/*.c') ?: []), 'the other subdirectories untouched');
         exec('rm -rf ' . escapeshellarg($dir));
     },
     'RSF03-01 file store: an unwritable directory never blocks' => function (): void {

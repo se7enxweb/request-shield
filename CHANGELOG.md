@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Fixed: The file store's sweep reads one subdirectory picked at random and stops after `sweepBudget` removals or four times as many names. It listed the whole store with one glob before looking at the first 500 files: once a store had grown (1.8 million counter files on one site) every sweep read the whole tree on the request path and still removed only 500, so the store kept growing. `FileStore::prune()` removes every expired counter file, one subdirectory after the other, for a cronjob or the command line.
 - Fixed: The statistics' times tests count exactly the time they set: `StatsPlugin` takes an optional clock, and the tests give it a fixed one, so a slow test machine no longer moves a request into the next band (a 2 ms cache hit was once counted as 5.4 ms).
 
 ## [0.4.0] — 2026-11-10

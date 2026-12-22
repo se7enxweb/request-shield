@@ -134,21 +134,53 @@ final class FileStore implements Store
         return $this->dir . '/' . substr($hash, 0, 2) . '/' . $hash . '.m';
     }
 
-    /** Removes counter files whose window ended more than one window ago. */
+    /**
+     * Removes counter files whose window ended more than one window ago, from one
+     * subdirectory picked at random. A sweep reads one small directory and stops
+     * after sweepBudget removals or four times as many names read: it never lists
+     * the whole store (a glob of every file walked millions of names once the store
+     * had grown, on the request path).
+     */
     public function sweep(float $now): int
     {
+        return $this->sweepDir(sprintf('%s/%02x', $this->dir, mt_rand(0, 255)), $now, $this->sweepBudget, $this->sweepBudget * 4);
+    }
+
+    /**
+     * Removes every expired counter file of the store, one subdirectory after the
+     * other. For a command line or a cronjob, never the request path. $pause is
+     * called after each subdirectory with the count so far and the subdirectory's
+     * number (0-255); when it returns false the prune stops there.
+     */
+    public function prune(float $now, ?callable $pause = null): int
+    {
         $removed = 0;
-        $seen = 0;
-        foreach (glob($this->dir . '/*/*.c', GLOB_NOSORT) ?: [] as $file) {
-            if (++$seen > $this->sweepBudget) {
+        for ($i = 0; $i < 256; $i++) {
+            $removed += $this->sweepDir(sprintf('%s/%02x', $this->dir, $i), $now, PHP_INT_MAX, PHP_INT_MAX);
+            if ($pause !== null && $pause($removed, $i) === false) {
                 break;
             }
+        }
+        return $removed;
+    }
+
+    private function sweepDir(string $dir, float $now, int $budget, int $reads): int
+    {
+        $dh = @opendir($dir);
+        if ($dh === false) {
+            return 0;
+        }
+        $removed = 0;
+        $seen = 0;
+        while ($removed < $budget && $seen < $reads && ($name = readdir($dh)) !== false) {
+            $seen++;
             // <window>-<slot>-<hash>.c
-            if (preg_match('#/(\d+)-(\d+)-[0-9a-f]+\.c$#', $file, $m)
-                && ((int) $m[2] + 2) * (int) $m[1] < $now && @unlink($file)) {
+            if (preg_match('#^(\d+)-(\d+)-[0-9a-f]+\.c$#', $name, $m)
+                && ((int) $m[2] + 2) * (int) $m[1] < $now && @unlink($dir . '/' . $name)) {
                 $removed++;
             }
         }
+        closedir($dh);
         return $removed;
     }
 
